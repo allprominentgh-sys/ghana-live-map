@@ -199,7 +199,6 @@ export default function App() {
 
   const searchSequence = useRef(0);
   const [searchLoading, setSearchLoading] = useState<"start" | "end" | null>(null);
-  const selectedBySearch = useRef(false);
 
   async function searchPlaces(query: string, field: "start" | "end") {
     const term = query.trim();
@@ -229,7 +228,6 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (selectedBySearch.current) { selectedBySearch.current = false; return; }
     const term = startQuery.trim();
     if (term.length < 3 || (start && term === start.name)) return;
     const timer = window.setTimeout(() => { void searchPlaces(term, "start"); }, 700);
@@ -245,7 +243,6 @@ export default function App() {
   }, [endQuery]);
 
   function choosePlace(place: Place, field: "start" | "end") {
-    selectedBySearch.current = true;
     rememberPlace(place);
     mapInstance.current?.flyTo([place.lat, place.lon], 15, { duration: 0.7 });
     if (field === "start") {
