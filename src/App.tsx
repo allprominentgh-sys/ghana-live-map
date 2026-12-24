@@ -450,6 +450,32 @@ export default function App() {
             )}
           </div>
 
+          <section className="nearby-panel">
+            <div className="saved-heading"><h3>⌖ Explore nearby</h3><span>Within 3 km</span></div>
+            <div className="nearby-grid">
+              {[
+                ["hospitals", "✚ Hospitals"], ["pharmacies", "＋ Pharmacies"],
+                ["fuel", "⛽ Fuel"], ["atms", "▣ ATMs"],
+                ["restaurants", "☕ Restaurants"], ["hotels", "⌂ Hotels"],
+                ["shopping", "▤ Shopping"]
+              ].map(([key, label]) => (
+                <button key={key} className={nearbyCategory === key ? "nearby-chip selected" : "nearby-chip"} onClick={() => void searchNearby(key)} disabled={nearbyLoading}>{label}</button>
+              ))}
+            </div>
+            {nearbyLoading && <p className="muted small">Finding places near you…</p>}
+            {!nearbyLoading && nearbyCategory && nearbyPlaces.length === 0 && !error && <p className="muted small">No mapped places found in this area.</p>}
+            {nearbyPlaces.length > 0 && (
+              <div className="nearby-results">
+                {nearbyPlaces.map(place => (
+                  <button className="nearby-result" key={place.id} onClick={() => chooseNearbyPlace(place)}>
+                    <span>{place.name}</span><small>Use as destination</small>
+                  </button>
+                ))}
+              </div>
+            )}
+            <p className="muted small">Listings use OpenStreetMap data and may be incomplete.</p>
+          </section>
+
           <div className="field">
             <label htmlFor="mode">Travel method</label>
             <select
@@ -525,6 +551,11 @@ export default function App() {
             {gpsPosition && (
               <Marker position={gpsPosition}><Popup>Your live location</Popup></Marker>
             )}
+            {nearbyPlaces.map(place => (
+              <Marker key={`nearby-${place.id}`} position={[place.lat, place.lon]}>
+                <Popup>{place.name}<br /><button className="save-toggle" onClick={() => chooseNearbyPlace(place)}>Use as destination</button></Popup>
+              </Marker>
+            ))}
 
             {start && (
               <Marker position={[start.lat, start.lon]}>
