@@ -1,8 +1,7 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap");
 @import "leaflet/dist/leaflet.css";
 
 :root {
-  font-family: "DM Sans", Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #eef4ff;
   background: #07111f;
   font-synthesis: none;
@@ -11,7 +10,7 @@
   --panel: rgba(10, 22, 39, .88);
   --panel-strong: #0c1b2e;
   --line: rgba(190, 211, 239, .14);
-  --muted: #91a4bd;
+  --muted: #b7c7da;
   --accent: #36a5ff;
   --accent-strong: #147de0;
   --green: #32d49a;
@@ -47,15 +46,15 @@ button:disabled { cursor: not-allowed; opacity: .55; }
   border-right: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: #344b65 transparent;
 }
 .sidebar h2 { margin: 0 0 8px; font: 800 22px Manrope, sans-serif; letter-spacing: -.6px; }
-.muted { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.muted { color: var(--muted); font-size: 13px; line-height: 1.65; }
 .field { position: relative; margin-top: 20px; }
-.field label { display: block; margin-bottom: 8px; color: #c4d2e4; font-size: 12px; font-weight: 700; letter-spacing: .2px; }
+.field label { display: block; margin-bottom: 8px; color: #f0f5fc; font-size: 13px; font-weight: 800; letter-spacing: .2px; }
 .search-row { display: flex; gap: 8px; }
 input, select {
   width: 100%; min-width: 0; padding: 13px 14px; border: 1px solid rgba(170, 195, 224, .2); border-radius: 12px;
   background: rgba(3, 12, 23, .68); color: #f2f7ff; font-size: 13px; box-shadow: inset 0 1px 2px rgba(0,0,0,.12);
 }
-input::placeholder { color: #71869f; }
+input::placeholder { color: #a8bad0; opacity: 1; }
 input:focus, select:focus { outline: none; border-color: #36a5ff; box-shadow: 0 0 0 3px rgba(54,165,255,.13); }
 select { color-scheme: dark; }
 .search-row button, .gps-button {
@@ -93,7 +92,7 @@ select { color-scheme: dark; }
 .steps li { padding: 8px 0 8px 3px; border-bottom: 1px solid rgba(190,211,239,.08); color: #dce7f5; font-size: 12px; line-height: 1.5; }
 .steps li::marker { color: #59baff; font-weight: 800; }
 .steps li span { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
-.disclaimer { margin: 18px 0 0; color: #72869e; font-size: 10px; line-height: 1.6; }
+.disclaimer { margin: 18px 0 0; color: #aabbd0; font-size: 11px; line-height: 1.65; }
 .map-panel { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #d9e5e8; }
 .map { width: 100%; height: 100%; min-height: 0; background: #d9e5e8; }
 .map-label {
@@ -176,3 +175,21 @@ select { color-scheme: dark; }
 .nearby-result { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px; border: 1px solid rgba(190,211,239,.1); border-radius: 8px; background: rgba(3,12,23,.38); color: #e2efff; text-align: left; font-size: 11px; }
 .nearby-result span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nearby-result small { flex: 0 0 auto; color: #78c6ff; font-size: 9px; }
+
+/* High-visibility refinements */
+.sidebar h2, .saved-heading h3, .route-summary h3 { color: #ffffff; }
+.field label { color: #f5f8ff; }
+.nearby-chip { color: #f0f7ff; background: rgba(54,165,255,.13); border-color: rgba(100,185,255,.38); font-size: 11px; }
+.nearby-chip:hover, .nearby-chip.selected { color: #b7ffdf; background: rgba(50,212,154,.18); border-color: #55e6b0; }
+.search-row button, .gps-button { color: #c5e6ff; border-color: rgba(90,185,255,.55); background: rgba(54,165,255,.18); }
+.route-button { color: #ffffff; text-shadow: 0 1px 1px rgba(0,0,0,.2); }
+.steps li, .nearby-result { color: #f0f6ff; }
+.stats span, .saved-heading span, .steps li span { color: #bdcde0; }
+.map-label, .map-tools button { background: rgba(4,13,25,.96); border-color: rgba(255,255,255,.42); color: #ffffff; }
+.leaflet-control-attribution { color: #172b42 !important; background: rgba(255,255,255,.92) !important; }
+input, select { border-color: rgba(190,215,245,.34); background: #071525; }
+@media (max-width: 760px) {
+  .muted { color: #c0cee0; }
+  .disclaimer { color: #b6c5d8; }
+  .sidebar { background: #08182a; }
+}
