@@ -48,6 +48,16 @@ function MapResize() {
   return null;
 }
 
+function MapController({ onReady }: { onReady: (map: L.Map) => void }) {
+  const map = useMap();
+  useEffect(() => {
+    onReady(map);
+    const timer = window.setTimeout(() => map.invalidateSize(), 180);
+    return () => window.clearTimeout(timer);
+  }, [map, onReady]);
+  return null;
+}
+
 function FitRoute({
   points
 }: {
@@ -96,6 +106,8 @@ export default function App() {
   const [gpsPosition, setGpsPosition] = useState<[number, number] | null>(null);
   const [tracking, setTracking] = useState(false);
   const [mapTheme, setMapTheme] = useState<"light" | "dark">("light");
+  const mapInstance = useRef<L.Map | null>(null);
+  const [mapFullscreen, setMapFullscreen] = useState(false);
   const [savedPlaces, setSavedPlaces] = useState<Place[]>(() => {
     try { return JSON.parse(localStorage.getItem("hood-maps:favourites") || "[]"); }
     catch { return []; }
@@ -126,6 +138,12 @@ export default function App() {
     try { return JSON.parse(localStorage.getItem("hood-maps:recent") || "[]"); }
     catch { return []; }
   });
+
+  useEffect(() => {
+    const updateFullscreen = () => setMapFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", updateFullscreen);
+    return () => document.removeEventListener("fullscreenchange", updateFullscreen);
+  }, []);
 
   useEffect(() => {
     localStorage.setItem("hood-maps:favourites", JSON.stringify(savedPlaces));
@@ -798,6 +816,7 @@ export default function App() {
             className={`map ${mapTheme === "dark" ? "map-dark" : ""}`}
           >
             <MapResize />
+            <MapController onReady={(map) => { mapInstance.current = map; }} />
             <TileLayer
               detectRetina={true}
               keepBuffer={3}
@@ -846,6 +865,22 @@ export default function App() {
 
           <div className="map-tools">
             <button onClick={() => setMapTheme((theme) => theme === "light" ? "dark" : "light")} aria-label="Switch map theme">{mapTheme === "light" ? "☾ Dark map" : "☀ Light map"}</button>
+            <button onClick={() => {
+              if (gpsPosition && mapInstance.current) mapInstance.current.setView(gpsPosition, 16, { animate: true });
+              else useMyLocation();
+            }} aria-label="Center map on my location">◎ My location</button>
+            <button onClick={() => {
+              if (routePoints.length > 1 && mapInstance.current) mapInstance.current.fitBounds(routePoints, { padding: [45, 45], maxZoom: 16, animate: true });
+              else mapInstance.current?.setView(GHANA_CENTER, 7, { animate: true });
+            }} aria-label="Fit route or reset map">⌖ Fit route</button>
+            <button onClick={async () => {
+              const panel = document.querySelector(".map-panel");
+              if (!panel) return;
+              try {
+                if (!document.fullscreenElement) await panel.requestFullscreen();
+                else await document.exitFullscreen();
+              } catch { setError("Fullscreen is not available in this browser."); }
+            }} aria-label="Toggle map fullscreen">{mapFullscreen ? "↙ Exit full" : "⛶ Full map"}</button>
             <button onClick={() => setTracking((value) => !value)} aria-pressed={tracking}>{tracking ? "● Live GPS on" : "◎ Start live GPS"}</button>
           </div>
           <div className="map-label">
