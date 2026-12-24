@@ -221,6 +221,10 @@ app.get("/api/route", async (req, res) => {
     return res.status(502).json({ error: error instanceof Error ? error.message : "Unable to calculate a route right now. Please try again." });
   }
 });
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Ghana Live Map API running on port ${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Ghana Live Map API running on port ${PORT}`);
+  });
+}
+
+export default app;
