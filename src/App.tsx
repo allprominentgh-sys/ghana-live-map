@@ -569,11 +569,12 @@ export default function App() {
           >
             <MapResize />
             <TileLayer
-              keepBuffer={2}
+              detectRetina={true}
+              keepBuffer={3}
               updateWhenIdle={true}
               updateWhenZooming={false}
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; CARTO'
-              url={mapTheme === "dark" ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"}
+              url={mapTheme === "dark" ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"}
             />
 
             {gpsPosition && (
