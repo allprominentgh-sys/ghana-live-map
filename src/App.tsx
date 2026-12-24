@@ -274,10 +274,10 @@ export default function App() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <div className="brand-mark">GH</div>
+        <div className="brand-mark">HM</div>
         <div>
-          <h1>Ghana Live Map</h1>
-          <p>Find places. Plan your journey.</p>
+          <h1>HOOD MAPS</h1>
+          <p>Explore your hood. Find your way.</p>
         </div>
         <span className="ghana-tag">GHANA ONLY</span>
       </header>
