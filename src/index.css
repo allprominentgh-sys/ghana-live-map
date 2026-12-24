@@ -441,3 +441,6 @@ input:focus, select:focus {
   from { opacity: .65; transform: translateY(18px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Key-free dark map treatment, preserving the same OpenStreetMap source */
+.map-dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.82) contrast(.9) saturate(.78); }
