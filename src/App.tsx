@@ -376,6 +376,12 @@ export default function App() {
     finally { setTrackingBusy(false); }
   }
 
+  useEffect(() => {
+    if (!trackedParcel?.parcel?.tracking_code) return;
+    const timer = window.setInterval(() => { void trackParcel(trackedParcel.parcel.tracking_code); }, 15000);
+    return () => window.clearInterval(timer);
+  }, [trackedParcel?.parcel?.tracking_code]);
+
   async function createTrackingParcel() {
     try {
       const response = await fetch("/api/tracking/parcels", { method:"POST", headers:{"Content-Type":"application/json","x-tracking-admin-key":adminKey}, body:JSON.stringify(parcelDraft) });
@@ -785,6 +791,11 @@ export default function App() {
 
             {gpsPosition && (
               <Marker position={gpsPosition}><Popup>Your live location</Popup></Marker>
+            )}
+            {trackedParcel?.vehiclePosition && (
+              <Marker position={[Number(trackedParcel.vehiclePosition.latitude), Number(trackedParcel.vehiclePosition.longitude)]}>
+                <Popup>Delivery vehicle · {trackedParcel.parcel.vehicle_label || "Assigned vehicle"}<br />Last update: {new Date(trackedParcel.vehiclePosition.recorded_at).toLocaleString()}</Popup>
+              </Marker>
             )}
             {nearbyPlaces.map(place => (
               <Marker key={`nearby-${place.id}`} position={[place.lat, place.lon]}>
