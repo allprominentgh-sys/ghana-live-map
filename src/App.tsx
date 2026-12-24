@@ -656,7 +656,7 @@ export default function App() {
             minZoom={5}
             maxZoom={19}
             scrollWheelZoom
-            className="map"
+            className={`map ${mapTheme === "dark" ? "map-dark" : ""}`}
           >
             <MapResize />
             <TileLayer
