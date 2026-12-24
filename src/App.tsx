@@ -274,7 +274,7 @@ export default function App() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <div className="brand-mark">HM</div>
+        <img className="brand-logo" src="/hood-maps.svg" alt="HOOD MAPS logo" />
         <div>
           <h1>HOOD MAPS</h1>
           <p>Explore your hood. Find your way.</p>
