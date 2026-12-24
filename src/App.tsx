@@ -48,13 +48,13 @@ function MapResize() {
   return null;
 }
 
-function MapController({ onReady }: { onReady: (map: L.Map) => void }) {
+function MapController({ mapRef }: { mapRef: React.MutableRefObject<L.Map | null> }) {
   const map = useMap();
   useEffect(() => {
-    onReady(map);
+    mapRef.current = map;
     const timer = window.setTimeout(() => map.invalidateSize(), 180);
     return () => window.clearTimeout(timer);
-  }, [map, onReady]);
+  }, [map, mapRef]);
   return null;
 }
 
@@ -816,7 +816,7 @@ export default function App() {
             className={`map ${mapTheme === "dark" ? "map-dark" : ""}`}
           >
             <MapResize />
-            <MapController onReady={(map) => { mapInstance.current = map; }} />
+            <MapController mapRef={mapInstance} />
             <TileLayer
               detectRetina={true}
               keepBuffer={3}
