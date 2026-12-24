@@ -21,6 +21,8 @@ type Place = {
 type RouteData = {
   distanceMeters: number;
   durationSeconds: number;
+  mode?: string;
+  provider?: string;
   geometry: {
     type: "LineString";
     coordinates: [number, number][];
@@ -89,6 +91,9 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsPosition, setGpsPosition] = useState<[number, number] | null>(null);
+  const [tracking, setTracking] = useState(false);
+  const [mapTheme, setMapTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
     delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -102,6 +107,20 @@ export default function App() {
         "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png"
     });
   }, []);
+
+  useEffect(() => {
+    if (!tracking || !navigator.geolocation) return;
+    const watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+        if (lat >= 4.5 && lat <= 11.2 && lon >= -3.5 && lon <= 1.5) setGpsPosition([lat, lon]);
+      },
+      () => setError("Live location was interrupted. Check GPS permission and signal."),
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [tracking]);
 
   async function searchPlaces(
     query: string,
@@ -189,6 +208,7 @@ export default function App() {
         }
 
         setStart(place);
+        setGpsPosition([place.lat, place.lon]);
         setStartQuery("My current location");
         setRoute(null);
         setGpsLoading(false);
@@ -209,10 +229,8 @@ export default function App() {
       return;
     }
 
-    if (mode !== "driving") {
-      setError(
-        "Walking and public transport routing will be added in a later phase."
-      );
+    if (mode === "transit") {
+      setError("Public transport directions are not available yet because verified Ghana transit route data is not connected.");
       return;
     }
 
@@ -225,7 +243,8 @@ export default function App() {
         startLat: String(start.lat),
         startLon: String(start.lon),
         endLat: String(end.lat),
-        endLon: String(end.lon)
+        endLon: String(end.lon),
+        mode
       });
 
       const response = await fetch(`/api/route?${params}`);
@@ -365,8 +384,8 @@ export default function App() {
               onChange={(event) => setMode(event.target.value)}
             >
               <option value="driving">Driving</option>
-              <option value="walking">Walking (coming soon)</option>
-              <option value="transit">Public transport (coming soon)</option>
+              <option value="walking">Walking</option>
+              <option value="transit">Public transport (not yet available)</option>
             </select>
           </div>
 
@@ -382,7 +401,7 @@ export default function App() {
 
           {route && (
             <section className="route-summary">
-              <h3>Route estimate</h3>
+              <h3>{route.mode === "walking" ? "Walking route" : "Driving route"}</h3>
               <div className="stats">
                 <div>
                   <strong>{formatDistance(route.distanceMeters)}</strong>
@@ -425,9 +444,13 @@ export default function App() {
           >
             <MapResize />
             <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; CARTO'
+              url={mapTheme === "dark" ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"}
             />
+
+            {gpsPosition && (
+              <Marker position={gpsPosition}><Popup>Your live location</Popup></Marker>
+            )}
 
             {start && (
               <Marker position={[start.lat, start.lon]}>
@@ -452,9 +475,13 @@ export default function App() {
             )}
           </MapContainer>
 
+          <div className="map-tools">
+            <button onClick={() => setMapTheme((theme) => theme === "light" ? "dark" : "light")} aria-label="Switch map theme">{mapTheme === "light" ? "☾ Dark map" : "☀ Light map"}</button>
+            <button onClick={() => setTracking((value) => !value)} aria-pressed={tracking}>{tracking ? "● Live GPS on" : "◎ Start live GPS"}</button>
+          </div>
           <div className="map-label">
             <span className="live-dot" />
-            Ghana map
+            {tracking ? "Live location tracking" : "Ghana map"}
           </div>
         </section>
       </section>
