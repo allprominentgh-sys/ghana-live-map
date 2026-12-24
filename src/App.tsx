@@ -106,6 +106,7 @@ export default function App() {
   const [gpsPosition, setGpsPosition] = useState<[number, number] | null>(null);
   const [tracking, setTracking] = useState(false);
   const [mapTheme, setMapTheme] = useState<"light" | "dark">("light");
+  const [mapLayer, setMapLayer] = useState<"street" | "satellite" | "terrain">("street");
   const mapInstance = useRef<L.Map | null>(null);
   const [mapFullscreen, setMapFullscreen] = useState(false);
   const [savedPlaces, setSavedPlaces] = useState<Place[]>(() => {
@@ -818,12 +819,13 @@ export default function App() {
             <MapResize />
             <MapController mapRef={mapInstance} />
             <TileLayer
+              key={mapLayer}
               detectRetina={true}
               keepBuffer={3}
               updateWhenIdle={true}
               updateWhenZooming={false}
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              attribution={mapLayer === "satellite" ? 'Imagery &copy; <a href="https://www.esri.com/">Esri</a>, Maxar, Earthstar Geographics' : mapLayer === "terrain" ? 'Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | Map style &copy; <a href="https://opentopomap.org/">OpenTopoMap</a>' : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}
+              url={mapLayer === "satellite" ? "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" : mapLayer === "terrain" ? "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png" : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"}
             />
 
             {gpsPosition && (
@@ -864,6 +866,7 @@ export default function App() {
           </MapContainer>
 
           <div className="map-tools">
+            <button onClick={() => setMapLayer((layer) => layer === "street" ? "satellite" : layer === "satellite" ? "terrain" : "street")} aria-label="Change map layer">{mapLayer === "street" ? "🗺 Street" : mapLayer === "satellite" ? "🛰 Satellite" : "⛰ Terrain"}</button>
             <button onClick={() => setMapTheme((theme) => theme === "light" ? "dark" : "light")} aria-label="Switch map theme">{mapTheme === "light" ? "☾ Dark map" : "☀ Light map"}</button>
             <button onClick={() => {
               if (gpsPosition && mapInstance.current) mapInstance.current.setView(gpsPosition, 16, { animate: true });
