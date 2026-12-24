@@ -1,5 +1,6 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Html5Qrcode } from "html5-qrcode";
 import {
   MapContainer,
   TileLayer,
@@ -101,6 +102,11 @@ export default function App() {
   const [nearbyPlaces, setNearbyPlaces] = useState<Place[]>([]);
   const [nearbyCategory, setNearbyCategory] = useState("");
   const [nearbyLoading, setNearbyLoading] = useState(false);
+  const [rerouting, setRerouting] = useState(false);
+  const [lastRerouteAt, setLastRerouteAt] = useState(0);
+  const [gpsAddress, setGpsAddress] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const scannerRef = useRef<Html5Qrcode | null>(null);
   const [recentPlaces, setRecentPlaces] = useState<Place[]>(() => {
     try { return JSON.parse(localStorage.getItem("hood-maps:recent") || "[]"); }
     catch { return []; }
@@ -259,6 +265,91 @@ export default function App() {
     );
   }
 
+
+
+  async function resolveGpsAddress(raw: string) {
+    const address = raw.trim().toUpperCase().replace(/\s+/g, "");
+    if (!/^[A-Z]{2}-?\d{3,4}-?\d{4}$/.test(address)) {
+      throw new Error("Enter a valid GhanaPostGPS code, for example GA-543-0125.");
+    }
+    const response = await fetch("/api/ghana-post-gps?address=" + encodeURIComponent(address));
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "GhanaPostGPS lookup failed.");
+    const lat = Number(data.lat), lon = Number(data.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error("The address service returned invalid coordinates.");
+    choosePlace({ id: "gps-" + address, name: address + " · " + (data.name || "GhanaPostGPS"), lat, lon, type: "ghanapostgps" }, "end");
+    setGpsAddress(address);
+  }
+
+  async function acceptQrCode(value: string) {
+    setScannerOpen(false);
+    const raw = value.trim();
+    const patterns = [/geo:([-+]?\d+(?:\.\d+)?),\s*([-+]?\d+(?:\.\d+)?)/i, /@([-+]?\d+(?:\.\d+)?),([-+]?\d+(?:\.\d+)?)/, /^([-+]?\d+(?:\.\d+)?),\s*([-+]?\d+(?:\.\d+)?)$/];
+    for (const pattern of patterns) {
+      const match = raw.match(pattern);
+      if (!match) continue;
+      const lat = Number(match[1]), lon = Number(match[2]);
+      if (lat >= 4.5 && lat <= 11.2 && lon >= -3.5 && lon <= 1.5) {
+        choosePlace({ id: "qr-" + lat + "-" + lon, name: "QR scanned location", lat, lon, type: "qr" }, "end");
+        return;
+      }
+    }
+    const code = raw.match(/[A-Z]{2}-?\d{3,4}-?\d{4}/i);
+    if (code) {
+      setGpsAddress(code[0].toUpperCase());
+      try { await resolveGpsAddress(code[0]); }
+      catch (err) { setError(err instanceof Error ? err.message : "Could not resolve scanned address."); }
+      return;
+    }
+    setError("QR scanned, but it does not contain a GhanaPostGPS code or recognised Ghana map coordinates.");
+  }
+
+  useEffect(() => {
+    if (!scannerOpen) return;
+    const scanner = new Html5Qrcode("hood-qr-reader");
+    scannerRef.current = scanner;
+    let active = true;
+    scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 230, height: 230 } },
+      (decoded) => {
+        if (!active) return;
+        active = false;
+        void scanner.stop().catch(() => undefined);
+        void acceptQrCode(decoded);
+      },
+      () => undefined
+    ).catch(() => { if (active) setError("Camera could not start. Allow camera permission and retry."); });
+    return () => {
+      active = false;
+      if (scanner.isScanning) void scanner.stop().catch(() => undefined);
+    };
+  }, [scannerOpen]);
+
+  useEffect(() => {
+    if (!tracking || !gpsPosition || !route || !end || loading || rerouting || route.geometry.coordinates.length < 2) return;
+    const scale = Math.cos(gpsPosition[0] * Math.PI / 180);
+    let nearest = Infinity;
+    for (const point of route.geometry.coordinates) {
+      const dx = (point[0] - gpsPosition[1]) * 111320 * scale;
+      const dy = (point[1] - gpsPosition[0]) * 110540;
+      nearest = Math.min(nearest, Math.hypot(dx, dy));
+    }
+    if (nearest < 90 || Date.now() - lastRerouteAt < 20000) return;
+    setLastRerouteAt(Date.now());
+    setRerouting(true);
+    const params = new URLSearchParams({
+      startLat: String(gpsPosition[0]), startLon: String(gpsPosition[1]),
+      endLat: String(end.lat), endLon: String(end.lon), mode
+    });
+    fetch("/api/route?" + params).then(async response => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Rerouting failed.");
+      setRoute(data);
+      setStart({ id: "my-location", name: "Current GPS location", lat: gpsPosition[0], lon: gpsPosition[1], type: "gps" });
+      setStartQuery("Current GPS location");
+      setError("");
+    }).catch(err => setError(err instanceof Error ? "Off route: " + err.message : "Off route: rerouting failed."))
+      .finally(() => setRerouting(false));
+  }, [tracking, gpsPosition, route, end, loading, rerouting, mode, lastRerouteAt]);
 
   async function searchNearby(category: string) {
     setNearbyCategory(category);
