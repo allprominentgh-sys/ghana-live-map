@@ -380,6 +380,14 @@ export default function App() {
   }
 
   useEffect(() => {
+    const match = window.location.pathname.match(/^\/track\/(HOOD-GH-[A-Z0-9]+)\/?$/i);
+    if (match?.[1]) {
+      setTrackingCode(match[1].toUpperCase());
+      void trackParcel(match[1].toUpperCase());
+    }
+  }, []);
+
+  useEffect(() => {
     if (!trackedParcel?.parcel?.tracking_code) return;
     const timer = window.setInterval(() => { void trackParcel(trackedParcel.parcel.tracking_code); }, 15000);
     return () => window.clearInterval(timer);
@@ -390,8 +398,15 @@ export default function App() {
       const response = await fetch("/api/tracking/parcels", { method:"POST", headers:{"Content-Type":"application/json","x-tracking-admin-key":adminKey}, body:JSON.stringify(parcelDraft) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not create parcel.");
-      setTrackingCode(data.parcel.trackingCode); setTrackingNotice("Parcel registered. Share this tracking number with the recipient."); setParcelDraft({description:"",recipientName:"",origin:"",destination:""});
-      await trackParcel(data.parcel.trackingCode);
+      const code = data.parcel.trackingCode;
+      const url = `${window.location.origin}/track/${encodeURIComponent(code)}`;
+      const image = await QRCode.toDataURL(url, { width: 320, margin: 2, errorCorrectionLevel: "M" });
+      setTrackingCode(code);
+      setParcelTrackUrl(url);
+      setParcelQrImage(image);
+      setTrackingNotice("Parcel registered. Print the QR label and attach it securely to the item.");
+      setParcelDraft({description:"",recipientName:"",origin:"",destination:""});
+      await trackParcel(code);
     } catch(err) { setTrackingNotice(err instanceof Error ? err.message : "Could not create parcel."); }
   }
 
