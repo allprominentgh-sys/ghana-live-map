@@ -94,6 +94,38 @@ export default function App() {
   const [gpsPosition, setGpsPosition] = useState<[number, number] | null>(null);
   const [tracking, setTracking] = useState(false);
   const [mapTheme, setMapTheme] = useState<"light" | "dark">("light");
+  const [savedPlaces, setSavedPlaces] = useState<Place[]>(() => {
+    try { return JSON.parse(localStorage.getItem("hood-maps:favourites") || "[]"); }
+    catch { return []; }
+  });
+  const [recentPlaces, setRecentPlaces] = useState<Place[]>(() => {
+    try { return JSON.parse(localStorage.getItem("hood-maps:recent") || "[]"); }
+    catch { return []; }
+  });
+
+  useEffect(() => {
+    localStorage.setItem("hood-maps:favourites", JSON.stringify(savedPlaces));
+  }, [savedPlaces]);
+
+  useEffect(() => {
+    localStorage.setItem("hood-maps:recent", JSON.stringify(recentPlaces));
+  }, [recentPlaces]);
+
+  function rememberPlace(place: Place) {
+    setRecentPlaces(current => [place, ...current.filter(item => item.id !== place.id)].slice(0, 8));
+  }
+
+  function toggleFavourite(place: Place) {
+    setSavedPlaces(current =>
+      current.some(item => item.id === place.id)
+        ? current.filter(item => item.id !== place.id)
+        : [place, ...current].slice(0, 30)
+    );
+  }
+
+  function selectSavedPlace(place: Place) {
+    choosePlace(place, "start");
+  }
 
   useEffect(() => {
     delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -163,6 +195,7 @@ export default function App() {
   }
 
   function choosePlace(place: Place, field: "start" | "end") {
+    rememberPlace(place);
     if (field === "start") {
       setStart(place);
       setStartQuery(place.name);
@@ -460,7 +493,7 @@ export default function App() {
 
             {end && (
               <Marker position={[end.lat, end.lon]}>
-                <Popup>Destination: {end.name}</Popup>
+                <Popup><div className="marker-popup"><strong>Destination</strong><br />{end.name}<button className={savedPlaces.some(item => item.id === end.id) ? "save-toggle active" : "save-toggle"} onClick={() => toggleFavourite(end)}>{savedPlaces.some(item => item.id === end.id) ? "★ Saved" : "☆ Save place"}</button></div></Popup>
               </Marker>
             )}
 
