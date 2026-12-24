@@ -106,6 +106,18 @@ export default function App() {
   const lastRerouteAt = useRef(0);
   const [gpsAddress, setGpsAddress] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [trackingCode, setTrackingCode] = useState("");
+  const [trackedParcel, setTrackedParcel] = useState<any>(null);
+  const [trackingBusy, setTrackingBusy] = useState(false);
+  const [adminKey, setAdminKey] = useState("");
+  const [parcelDraft, setParcelDraft] = useState({ description: "", recipientName: "", origin: "", destination: "" });
+  const [vehicleDraft, setVehicleDraft] = useState({ vehicleLabel: "", driverName: "" });
+  const [newDriverToken, setNewDriverToken] = useState("");
+  const [driverToken, setDriverToken] = useState("");
+  const [driverAssignments, setDriverAssignments] = useState<any[]>([]);
+  const [driverActive, setDriverActive] = useState(false);
+  const [trackingNotice, setTrackingNotice] = useState("");
+
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const [recentPlaces, setRecentPlaces] = useState<Place[]>(() => {
     try { return JSON.parse(localStorage.getItem("hood-maps:recent") || "[]"); }
@@ -351,6 +363,70 @@ export default function App() {
       .finally(() => setRerouting(false));
   }, [tracking, gpsPosition, route, end, loading, rerouting, mode, lastRerouteAt]);
 
+
+  async function trackParcel(code = trackingCode) {
+    if (!code.trim()) { setTrackingNotice("Enter a tracking number."); return; }
+    setTrackingBusy(true); setTrackingNotice("");
+    try {
+      const response = await fetch("/api/tracking/parcels/" + encodeURIComponent(code.trim()));
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Tracking lookup failed.");
+      setTrackedParcel(data); setTrackingCode(data.parcel.tracking_code);
+    } catch (err) { setTrackedParcel(null); setTrackingNotice(err instanceof Error ? err.message : "Tracking lookup failed."); }
+    finally { setTrackingBusy(false); }
+  }
+
+  async function createTrackingParcel() {
+    try {
+      const response = await fetch("/api/tracking/parcels", { method:"POST", headers:{"Content-Type":"application/json","x-tracking-admin-key":adminKey}, body:JSON.stringify(parcelDraft) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not create parcel.");
+      setTrackingCode(data.parcel.trackingCode); setTrackingNotice("Parcel registered. Share this tracking number with the recipient."); setParcelDraft({description:"",recipientName:"",origin:"",destination:""});
+      await trackParcel(data.parcel.trackingCode);
+    } catch(err) { setTrackingNotice(err instanceof Error ? err.message : "Could not create parcel."); }
+  }
+
+  async function registerTrackingVehicle() {
+    try {
+      const response = await fetch("/api/tracking/vehicles", { method:"POST", headers:{"Content-Type":"application/json","x-tracking-admin-key":adminKey}, body:JSON.stringify(vehicleDraft) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not register vehicle.");
+      setNewDriverToken(data.driverToken); setVehicleDraft({vehicleLabel:"",driverName:""}); setTrackingNotice("Vehicle registered. Copy and securely give its driver token to the assigned driver.");
+    } catch(err) { setTrackingNotice(err instanceof Error ? err.message : "Could not register vehicle."); }
+  }
+
+  async function loadDriverAssignments(token = driverToken) {
+    const response = await fetch("/api/tracking/driver/assignments", {headers:{Authorization:"Bearer "+token}});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Unable to load driver assignments.");
+    setDriverAssignments(data.parcels || []);
+  }
+
+  useEffect(() => {
+    if (!driverActive || !driverToken || !navigator.geolocation) return;
+    let stopped = false;
+    let watchId = 0;
+    const sendPosition = async (position: GeolocationPosition) => {
+      try {
+        const response = await fetch("/api/tracking/driver/location", {method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+driverToken},body:JSON.stringify({latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy,speed:position.coords.speed,heading:position.coords.heading})});
+        if (!response.ok) { const data=await response.json(); throw new Error(data.error || "GPS update failed."); }
+        setTrackingNotice("Vehicle GPS is sharing its live position.");
+      } catch(err) { if(!stopped) setTrackingNotice(err instanceof Error ? err.message : "GPS update failed."); }
+    };
+    watchId=navigator.geolocation.watchPosition(sendPosition,()=>setTrackingNotice("Driver GPS permission or signal unavailable."),{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+    void loadDriverAssignments().catch(err=>setTrackingNotice(err.message));
+    const poll=window.setInterval(()=>{void loadDriverAssignments().catch(()=>undefined);},15000);
+    return ()=>{stopped=true;navigator.geolocation.clearWatch(watchId);window.clearInterval(poll);};
+  },[driverActive,driverToken]);
+
+  async function updateDriverParcel(parcelId:string,status:string) {
+    try {
+      const response=await fetch("/api/tracking/driver/parcels/"+parcelId+"/status",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+driverToken},body:JSON.stringify({status,note:"Updated by driver"})});
+      const data=await response.json(); if(!response.ok)throw new Error(data.error||"Update failed.");
+      await loadDriverAssignments(); setTrackingNotice("Parcel status updated.");
+    } catch(err) {setTrackingNotice(err instanceof Error?err.message:"Parcel update failed.");}
+  }
+
   async function searchNearby(category: string) {
     setNearbyCategory(category);
     setNearbyLoading(true);
@@ -564,6 +640,45 @@ export default function App() {
             </div>
           </div>
           {scannerOpen && <section className="qr-scanner-panel"><div className="saved-heading"><h3>Scan QR code</h3><button className="save-toggle" onClick={() => setScannerOpen(false)}>Close</button></div><div id="hood-qr-reader" /><p className="muted small">Point your camera at a GhanaPostGPS or map-location QR code.</p></section>}
+
+
+          <section className="tracking-panel">
+            <div className="saved-heading"><h3>📦 Parcel & vehicle tracking</h3><span>Live tracking</span></div>
+            <div className="tracking-lookup">
+              <input value={trackingCode} onChange={e=>setTrackingCode(e.target.value.toUpperCase())} placeholder="Enter HOOD-GH tracking number" aria-label="Parcel tracking number" />
+              <button onClick={()=>void trackParcel()} disabled={trackingBusy}>{trackingBusy?"Searching…":"Track parcel"}</button>
+            </div>
+            {trackedParcel && <div className="tracking-card">
+              <strong>{trackedParcel.parcel.tracking_code}</strong>
+              <p>{trackedParcel.parcel.description} · {trackedParcel.parcel.status.replaceAll("_"," ")}</p>
+              <p className="muted small">{trackedParcel.parcel.origin} → {trackedParcel.parcel.destination}</p>
+              {trackedParcel.vehiclePosition && <p className="muted small">Vehicle GPS: {Number(trackedParcel.vehiclePosition.latitude).toFixed(5)}, {Number(trackedParcel.vehiclePosition.longitude).toFixed(5)} · updated {new Date(trackedParcel.vehiclePosition.recorded_at).toLocaleString()}</p>}
+              <ol className="tracking-timeline">{trackedParcel.events.map((event:any,i:number)=><li key={i}><b>{event.status.replaceAll("_"," ")}</b><small>{event.note} · {new Date(event.created_at).toLocaleString()}</small></li>)}</ol>
+              <button onClick={()=>void trackParcel(trackedParcel.parcel.tracking_code)}>Refresh status</button>
+            </div>}
+            <details className="tracking-admin">
+              <summary>Admin · Register parcels and vehicles</summary>
+              <input type="password" value={adminKey} onChange={e=>setAdminKey(e.target.value)} placeholder="Private tracking admin key" autoComplete="off"/>
+              <h4>Register vehicle</h4>
+              <input value={vehicleDraft.vehicleLabel} onChange={e=>setVehicleDraft(v=>({...v,vehicleLabel:e.target.value}))} placeholder="Vehicle registration / label"/>
+              <input value={vehicleDraft.driverName} onChange={e=>setVehicleDraft(v=>({...v,driverName:e.target.value}))} placeholder="Driver name"/>
+              <button onClick={()=>void registerTrackingVehicle()}>Register vehicle</button>
+              {newDriverToken && <div className="tracking-token"><b>Driver token — copy now</b><code>{newDriverToken}</code><button onClick={()=>void navigator.clipboard.writeText(newDriverToken)}>Copy token</button></div>}
+              <h4>Register parcel</h4>
+              <input value={parcelDraft.description} onChange={e=>setParcelDraft(v=>({...v,description:e.target.value}))} placeholder="Item description"/>
+              <input value={parcelDraft.recipientName} onChange={e=>setParcelDraft(v=>({...v,recipientName:e.target.value}))} placeholder="Recipient name"/>
+              <input value={parcelDraft.origin} onChange={e=>setParcelDraft(v=>({...v,origin:e.target.value}))} placeholder="Origin"/>
+              <input value={parcelDraft.destination} onChange={e=>setParcelDraft(v=>({...v,destination:e.target.value}))} placeholder="Destination"/>
+              <button onClick={()=>void createTrackingParcel()}>Create tracking number</button>
+            </details>
+            <details className="tracking-driver">
+              <summary>Driver · Live vehicle GPS</summary>
+              <input type="password" value={driverToken} onChange={e=>setDriverToken(e.target.value)} placeholder="Enter your driver token" autoComplete="off"/>
+              <button onClick={()=>{setDriverActive(v=>!v);setTrackingNotice(driverActive?"Driver GPS stopped.":"Starting driver GPS…");}}>{driverActive?"Stop sharing GPS":"Start sharing GPS"}</button>
+              {driverAssignments.map((parcel:any)=><div className="driver-assignment" key={parcel.id}><b>{parcel.tracking_code}</b><p>{parcel.description} · {parcel.destination}</p><select value={parcel.status} onChange={e=>void updateDriverParcel(parcel.id,e.target.value)}><option value="picked_up">Picked up</option><option value="in_transit">In transit</option><option value="at_hub">At hub</option><option value="out_for_delivery">Out for delivery</option><option value="delivered">Delivered</option><option value="delivery_attempted">Delivery attempted</option></select></div>)}
+            </details>
+            {trackingNotice && <p className="muted small">{trackingNotice}</p>}
+          </section>
 
           <section className="nearby-panel">
             <div className="saved-heading"><h3>⌖ Explore nearby</h3><span>Within 3 km</span></div>
