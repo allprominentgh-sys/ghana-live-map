@@ -103,7 +103,7 @@ export default function App() {
   const [nearbyCategory, setNearbyCategory] = useState("");
   const [nearbyLoading, setNearbyLoading] = useState(false);
   const [rerouting, setRerouting] = useState(false);
-  const [lastRerouteAt, setLastRerouteAt] = useState(0);
+  const lastRerouteAt = useRef(0);
   const [gpsAddress, setGpsAddress] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
   const scannerRef = useRef<Html5Qrcode | null>(null);
