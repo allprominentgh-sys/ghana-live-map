@@ -333,8 +333,8 @@ export default function App() {
       const dy = (point[1] - gpsPosition[0]) * 110540;
       nearest = Math.min(nearest, Math.hypot(dx, dy));
     }
-    if (nearest < 90 || Date.now() - lastRerouteAt < 20000) return;
-    setLastRerouteAt(Date.now());
+    if (nearest < 90 || Date.now() - lastRerouteAt.current < 20000) return;
+    lastRerouteAt.current = Date.now();
     setRerouting(true);
     const params = new URLSearchParams({
       startLat: String(gpsPosition[0]), startLon: String(gpsPosition[1]),
