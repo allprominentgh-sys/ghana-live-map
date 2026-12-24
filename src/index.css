@@ -153,3 +153,16 @@ select { color-scheme: dark; }
   .map-tools { top: 10px; left: 10px; right: 10px; gap: 6px; }
   .map-tools button { padding: 9px 11px; font-size: 10px; }
 }
+.saved-panel { margin-top: 20px; padding: 14px; border: 1px solid rgba(54,165,255,.18); border-radius: 14px; background: rgba(3,12,23,.32); }
+.saved-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.saved-heading h3 { margin: 0; color: #d9edff; font: 700 13px Manrope, sans-serif; }
+.saved-heading span { color: var(--muted); font-size: 10px; }
+.recent-heading { margin-top: 14px; }
+.saved-list { display: grid; gap: 5px; }
+.saved-item { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.saved-name, .recent-place { min-width: 0; width: 100%; padding: 8px 9px; border: 0; border-radius: 8px; background: rgba(54,165,255,.07); color: #dcecff; text-align: left; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved-name:hover, .recent-place:hover { background: rgba(54,165,255,.16); }
+.save-toggle { flex: 0 0 auto; padding: 6px 8px; border: 1px solid rgba(54,165,255,.25); border-radius: 8px; background: rgba(54,165,255,.08); color: #9acfff; font-size: 11px; font-weight: 800; }
+.save-toggle.active { color: #ffd65a; border-color: rgba(250,204,21,.3); background: rgba(250,204,21,.1); }
+.marker-popup { min-width: 130px; color: #172b42; font-size: 12px; line-height: 1.6; }
+.marker-popup .save-toggle { display: block; margin-top: 7px; color: #0759b7; }
