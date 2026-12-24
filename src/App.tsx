@@ -297,6 +297,30 @@ export default function App() {
     setEndQuery(place.name);
   }
 
+  useEffect(() => {
+    if (!tracking || !gpsPosition || !route || !end || loading || rerouting || route.geometry.coordinates.length < 2) return;
+    const scale = Math.cos(gpsPosition[0] * Math.PI / 180);
+    let nearest = Infinity;
+    for (const point of route.geometry.coordinates) {
+      const dx = (point[0] - gpsPosition[1]) * 111320 * scale;
+      const dy = (point[1] - gpsPosition[0]) * 110540;
+      nearest = Math.min(nearest, Math.hypot(dx, dy));
+    }
+    if (nearest < 90 || Date.now() - lastRerouteAt.current < 20000) return;
+    lastRerouteAt.current = Date.now();
+    setRerouting(true);
+    const params = new URLSearchParams({ startLat: String(gpsPosition[0]), startLon: String(gpsPosition[1]), endLat: String(end.lat), endLon: String(end.lon), mode });
+    fetch("/api/route?" + params).then(async response => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Rerouting failed.");
+      setRoute(data);
+      setStart({ id: "my-location", name: "Current GPS location", lat: gpsPosition[0], lon: gpsPosition[1], type: "gps" });
+      setStartQuery("Current GPS location");
+      setError("");
+    }).catch(err => setError(err instanceof Error ? "Off route: " + err.message : "Off route: rerouting failed."))
+      .finally(() => setRerouting(false));
+  }, [tracking, gpsPosition, route, end, loading, rerouting, mode]);
+
   async function calculateRoute() {
     if (!start || !end) {
       setError("Select both a starting point and a destination.");
@@ -438,17 +462,17 @@ export default function App() {
             {endResults.length > 0 && (
               <div className="results">
                 {endResults.map((place) => (
-                  <button
-                    className="result"
-                    key={place.id}
-                    onClick={() => choosePlace(place, "end")}
-                  >
-                    {place.name}
-                  </button>
+                  <button className="result" key={place.id} onClick={() => choosePlace(place, "end")}>{place.name}</button>
                 ))}
               </div>
             )}
+            <div className="gps-qr-tools">
+              <input value={gpsAddress} onChange={event => setGpsAddress(event.target.value)} placeholder="GhanaPostGPS: GA-543-0125" aria-label="GhanaPostGPS address" />
+              <button onClick={() => void resolveGpsAddress(gpsAddress).catch(err => setError(err instanceof Error ? err.message : "Address lookup failed."))}>Resolve</button>
+              <button onClick={() => { setError(""); setScannerOpen(true); }}>Scan QR</button>
+            </div>
           </div>
+          {scannerOpen && <section className="qr-scanner-panel"><div className="saved-heading"><h3>Scan QR code</h3><button className="save-toggle" onClick={() => setScannerOpen(false)}>Close</button></div><div id="hood-qr-reader" /><p className="muted small">Point your camera at a GhanaPostGPS or map-location QR code.</p></section>}
 
           <section className="nearby-panel">
             <div className="saved-heading"><h3>⌖ Explore nearby</h3><span>Within 3 km</span></div>
@@ -497,6 +521,7 @@ export default function App() {
             {loading ? "Calculating route..." : "Find route"}
           </button>
 
+          {rerouting && <p className="reroute-message">You moved away from the route. Recalculating from your current GPS location…</p>}
           {error && <p className="error-message">{error}</p>}
 
           {route && (
