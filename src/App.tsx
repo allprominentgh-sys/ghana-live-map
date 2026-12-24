@@ -98,6 +98,9 @@ export default function App() {
     try { return JSON.parse(localStorage.getItem("hood-maps:favourites") || "[]"); }
     catch { return []; }
   });
+  const [nearbyPlaces, setNearbyPlaces] = useState<Place[]>([]);
+  const [nearbyCategory, setNearbyCategory] = useState("");
+  const [nearbyLoading, setNearbyLoading] = useState(false);
   const [recentPlaces, setRecentPlaces] = useState<Place[]>(() => {
     try { return JSON.parse(localStorage.getItem("hood-maps:recent") || "[]"); }
     catch { return []; }
@@ -254,6 +257,44 @@ export default function App() {
       },
       { enableHighAccuracy: true, timeout: 15000 }
     );
+  }
+
+
+  async function searchNearby(category: string) {
+    setNearbyCategory(category);
+    setNearbyLoading(true);
+    setError("");
+    const load = async (lat: number, lon: number) => {
+      const response = await fetch(`/api/nearby?lat=${lat}&lon=${lon}&category=${encodeURIComponent(category)}&radius=3000`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Nearby search failed.");
+      setNearbyPlaces(data.places || []);
+    };
+    try {
+      if (gpsPosition) {
+        await load(gpsPosition[0], gpsPosition[1]);
+      } else {
+        if (!navigator.geolocation) throw new Error("GPS is not supported by this browser.");
+        const position = await new Promise<GeolocationPosition>((resolve, reject) =>
+          navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000 })
+        );
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+        if (lat < 4.5 || lat > 11.2 || lon < -3.5 || lon > 1.5) throw new Error("Nearby search is currently available within Ghana.");
+        setGpsPosition([lat, lon]);
+        await load(lat, lon);
+      }
+    } catch (err) {
+      setNearbyPlaces([]);
+      setError(err instanceof Error ? err.message : "Unable to find nearby places.");
+    } finally {
+      setNearbyLoading(false);
+    }
+  }
+
+  function chooseNearbyPlace(place: Place) {
+    choosePlace(place, "end");
+    setEndQuery(place.name);
   }
 
   async function calculateRoute() {
