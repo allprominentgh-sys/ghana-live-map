@@ -143,6 +143,36 @@ app.get("/api/nearby", async (req, res) => {
   }
 });
 
+app.get("/api/ghana-post-gps", async (req, res) => {
+  const address = String(req.query.address || "").trim().toUpperCase().replace(/\s+/g, "");
+  if (!/^[A-Z]{2}-?\d{3,4}-?\d{4}$/.test(address)) {
+    return res.status(400).json({ error: "Enter a valid GhanaPostGPS address, for example GA-543-0125." });
+  }
+  if (!process.env.AFRIHEX_API_KEY) {
+    return res.status(503).json({ error: "GhanaPostGPS address resolution requires an AfriHex API key configured in Vercel. QR scanning and coordinate QR codes are available now." });
+  }
+  try {
+    const url = new URL("https://api.afrihex.com/v2/lookup");
+    url.searchParams.set("address", address);
+    const response = await fetch(url, {
+      headers: { "X-API-Key": process.env.AFRIHEX_API_KEY, "Accept": "application/json" },
+      signal: AbortSignal.timeout(12000)
+    });
+    const data = await response.json();
+    if (!response.ok) return res.status(response.status === 404 ? 404 : 502).json({ error: data.error?.message || "GhanaPostGPS address could not be resolved." });
+    const location = data.data || data;
+    const lat = Number(location.center_latitude ?? location.latitude ?? location.lat);
+    const lon = Number(location.center_longitude ?? location.longitude ?? location.lng ?? location.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < GHANA_BOUNDS.south || lat > GHANA_BOUNDS.north || lon < GHANA_BOUNDS.west || lon > GHANA_BOUNDS.east) {
+      return res.status(502).json({ error: "Address provider returned invalid Ghana coordinates." });
+    }
+    return res.json({ lat, lon, name: [location.area, location.district, location.region].filter(Boolean).join(", "), address });
+  } catch (error) {
+    console.error("GhanaPostGPS lookup error:", error.message);
+    return res.status(502).json({ error: "GhanaPostGPS lookup is temporarily unavailable." });
+  }
+});
+
 app.get("/api/route", async (req, res) => {
   const startLat = Number(req.query.startLat);
   const startLon = Number(req.query.startLon);
