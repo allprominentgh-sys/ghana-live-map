@@ -1,6 +1,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
+import QRCode from "qrcode";
 import {
   MapContainer,
   TileLayer,
@@ -117,6 +118,8 @@ export default function App() {
   const [driverAssignments, setDriverAssignments] = useState<any[]>([]);
   const [driverActive, setDriverActive] = useState(false);
   const [trackingNotice, setTrackingNotice] = useState("");
+  const [parcelQrImage, setParcelQrImage] = useState("");
+  const [parcelTrackUrl, setParcelTrackUrl] = useState("");
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const [recentPlaces, setRecentPlaces] = useState<Place[]>(() => {
@@ -654,7 +657,7 @@ export default function App() {
               <input value={trackingCode} onChange={e=>setTrackingCode(e.target.value.toUpperCase())} placeholder="Enter HOOD-GH tracking number" aria-label="Parcel tracking number" />
               <button onClick={()=>void trackParcel()} disabled={trackingBusy}>{trackingBusy?"Searching…":"Track parcel"}</button>
             </div>
-            {trackedParcel && <div className="tracking-card">
+            {parcelQrImage && <div className="tracking-card parcel-qr-label"><strong>Parcel QR label</strong><img src={parcelQrImage} alt="Parcel tracking QR code" width="220" height="220"/><p className="muted small">{trackingCode}</p><a href={parcelTrackUrl} target="_blank" rel="noreferrer">{parcelTrackUrl}</a><button onClick={() => window.print()}>Print QR label</button><button onClick={() => { setParcelQrImage(""); setParcelTrackUrl(""); }}>Close label</button></div>}\n            {trackedParcel && <div className="tracking-card">
               <strong>{trackedParcel.parcel.tracking_code}</strong>
               <p>{trackedParcel.parcel.description} · {trackedParcel.parcel.status.replaceAll("_"," ")}</p>
               <p className="muted small">{trackedParcel.parcel.origin} → {trackedParcel.parcel.destination}</p>
