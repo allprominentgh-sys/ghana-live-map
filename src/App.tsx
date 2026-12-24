@@ -197,48 +197,57 @@ export default function App() {
     return () => navigator.geolocation.clearWatch(watchId);
   }, [tracking]);
 
-  async function searchPlaces(
-    query: string,
-    field: "start" | "end"
-  ) {
-    if (query.trim().length < 2) {
-      setError("Enter at least two characters to search.");
+  const searchSequence = useRef(0);
+  const [searchLoading, setSearchLoading] = useState<"start" | "end" | null>(null);
+  const selectedBySearch = useRef(false);
+
+  async function searchPlaces(query: string, field: "start" | "end") {
+    const term = query.trim();
+    const sequence = ++searchSequence.current;
+    if (term.length < 3) {
+      if (field === "start") setStartResults([]);
+      else setEndResults([]);
+      setSearchLoading(null);
       return;
     }
-
     setError("");
-
+    setSearchLoading(field);
     try {
-      const response = await fetch(
-        `/api/search?q=${encodeURIComponent(query)}`
-      );
-
+      const response = await fetch(`/api/search?q=${encodeURIComponent(term)}`);
       const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "Place search failed.");
-      }
-
-      if (field === "start") {
-        setStartResults(data.places);
-        setEndResults([]);
-      } else {
-        setEndResults(data.places);
-        setStartResults([]);
-      }
-
-      if (!data.places.length) {
-        setError("No matching places found in Ghana.");
-      }
+      if (sequence !== searchSequence.current) return;
+      if (!response.ok) throw new Error(data.error || "Place search failed.");
+      const places: Place[] = Array.isArray(data.places) ? data.places : [];
+      if (field === "start") { setStartResults(places); setEndResults([]); }
+      else { setEndResults(places); setStartResults([]); }
+      if (!places.length) setError("No matching places found in Ghana.");
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to search."
-      );
+      if (sequence === searchSequence.current) setError(err instanceof Error ? err.message : "Unable to search.");
+    } finally {
+      if (sequence === searchSequence.current) setSearchLoading(null);
     }
   }
 
+  useEffect(() => {
+    if (selectedBySearch.current) { selectedBySearch.current = false; return; }
+    const term = startQuery.trim();
+    if (term.length < 3 || (start && term === start.name)) return;
+    const timer = window.setTimeout(() => { void searchPlaces(term, "start"); }, 700);
+    return () => window.clearTimeout(timer);
+  }, [startQuery]);
+
+  useEffect(() => {
+    if (selectedBySearch.current) { selectedBySearch.current = false; return; }
+    const term = endQuery.trim();
+    if (term.length < 3 || (end && term === end.name)) return;
+    const timer = window.setTimeout(() => { void searchPlaces(term, "end"); }, 700);
+    return () => window.clearTimeout(timer);
+  }, [endQuery]);
+
   function choosePlace(place: Place, field: "start" | "end") {
+    selectedBySearch.current = true;
     rememberPlace(place);
+    mapInstance.current?.flyTo([place.lat, place.lon], 15, { duration: 0.7 });
     if (field === "start") {
       setStart(place);
       setStartQuery(place.name);
@@ -606,6 +615,7 @@ export default function App() {
                 onChange={(event) => {
                   setStartQuery(event.target.value);
                   setStart(null);
+                  setStartResults([]);
                 }}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
@@ -629,6 +639,7 @@ export default function App() {
               {gpsLoading ? "Finding location..." : "◎ Use my GPS location"}
             </button>
 
+            {searchLoading === "start" && <p className="muted small">Searching Ghana places…</p>}
             {startResults.length > 0 && (
               <div className="results">
                 {startResults.map((place) => (
@@ -653,6 +664,7 @@ export default function App() {
                 onChange={(event) => {
                   setEndQuery(event.target.value);
                   setEnd(null);
+                  setEndResults([]);
                 }}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
@@ -669,6 +681,7 @@ export default function App() {
               </button>
             </div>
 
+            {searchLoading === "end" && <p className="muted small">Searching Ghana places…</p>}
             {endResults.length > 0 && (
               <div className="results">
                 {endResults.map((place) => (
