@@ -166,3 +166,13 @@ select { color-scheme: dark; }
 .save-toggle.active { color: #ffd65a; border-color: rgba(250,204,21,.3); background: rgba(250,204,21,.1); }
 .marker-popup { min-width: 130px; color: #172b42; font-size: 12px; line-height: 1.6; }
 .marker-popup .save-toggle { display: block; margin-top: 7px; color: #0759b7; }
+
+.nearby-panel { margin-top: 18px; padding: 14px; border: 1px solid rgba(50,212,154,.2); border-radius: 14px; background: rgba(10,45,43,.2); }
+.nearby-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+.nearby-chip { min-height: 36px; padding: 7px 8px; border: 1px solid rgba(54,165,255,.2); border-radius: 9px; background: rgba(54,165,255,.07); color: #cfe8ff; font-size: 10px; font-weight: 700; text-align: left; }
+.nearby-chip:hover, .nearby-chip.selected { border-color: rgba(50,212,154,.5); background: rgba(50,212,154,.13); color: #8df0c8; }
+.nearby-chip:disabled { opacity: .55; }
+.nearby-results { display: grid; gap: 5px; max-height: 190px; overflow: auto; margin-top: 10px; }
+.nearby-result { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px; border: 1px solid rgba(190,211,239,.1); border-radius: 8px; background: rgba(3,12,23,.38); color: #e2efff; text-align: left; font-size: 11px; }
+.nearby-result span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nearby-result small { flex: 0 0 auto; color: #78c6ff; font-size: 9px; }
