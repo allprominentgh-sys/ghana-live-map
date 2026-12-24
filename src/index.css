@@ -193,3 +193,12 @@ input, select { border-color: rgba(190,215,245,.34); background: #071525; }
   .disclaimer { color: #b6c5d8; }
   .sidebar { background: #08182a; }
 }
+
+.gps-qr-tools { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:6px; margin-top:9px; }
+.gps-qr-tools input { min-width:0; }
+.gps-qr-tools button { padding:0 10px; border:1px solid rgba(90,185,255,.5); border-radius:10px; background:rgba(54,165,255,.17); color:#e5f4ff; font-size:11px; font-weight:800; }
+.qr-scanner-panel { margin-top:14px; padding:12px; border:1px solid rgba(54,165,255,.35); border-radius:14px; background:#071525; }
+#hood-qr-reader { width:100%; overflow:hidden; border-radius:10px; }
+#hood-qr-reader video { border-radius:10px; object-fit:cover; }
+.reroute-message { margin-top:12px; padding:11px; border:1px solid rgba(50,212,154,.45); border-radius:10px; background:rgba(12,91,67,.22); color:#a5f4d2; font-size:12px; line-height:1.5; }
+@media(max-width:420px) { .gps-qr-tools { grid-template-columns:1fr 1fr; } .gps-qr-tools input { grid-column:1/-1; min-height:42px; } .gps-qr-tools button { min-height:40px; } }
