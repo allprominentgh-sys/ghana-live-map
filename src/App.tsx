@@ -235,7 +235,6 @@ export default function App() {
   }, [startQuery]);
 
   useEffect(() => {
-    if (selectedBySearch.current) { selectedBySearch.current = false; return; }
     const term = endQuery.trim();
     if (term.length < 3 || (end && term === end.name)) return;
     const timer = window.setTimeout(() => { void searchPlaces(term, "end"); }, 700);
