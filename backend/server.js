@@ -18,7 +18,7 @@ const GHANA_BOUNDS = {
 app.get("/api/health", (_req, res) => {
   res.json({
     status: "ok",
-    service: "Ghana Live Map API"
+    service: "HOOD MAPS API"
   });
 });
 
@@ -48,7 +48,7 @@ app.get("/api/search", async (req, res) => {
 
     const response = await fetch(url, {
       headers: {
-        "User-Agent": "GhanaLiveMap/1.0 (development)"
+        "User-Agent": "HoodMaps/1.0 (development)"
       },
       signal: AbortSignal.timeout(15000)
     });
@@ -87,6 +87,59 @@ app.get("/api/search", async (req, res) => {
     res.status(502).json({
       error: "Unable to search places right now. Please try again."
     });
+  }
+});
+
+
+const NEARBY_FILTERS = {
+  hospitals: 'node["amenity"~"hospital|clinic"]',
+  pharmacies: 'node["amenity"="pharmacy"]',
+  fuel: 'node["amenity"="fuel"]',
+  atms: 'node["amenity"="atm"]',
+  restaurants: 'node["amenity"~"restaurant|cafe|fast_food"]',
+  hotels: 'node["tourism"~"hotel|guest_house|hostel"]',
+  shopping: 'node["shop"]'
+};
+
+app.get("/api/nearby", async (req, res) => {
+  const lat = Number(req.query.lat);
+  const lon = Number(req.query.lon);
+  const category = String(req.query.category || "");
+  const radius = Math.min(Math.max(Number(req.query.radius) || 3000, 500), 5000);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) ||
+      lat < GHANA_BOUNDS.south || lat > GHANA_BOUNDS.north ||
+      lon < GHANA_BOUNDS.west || lon > GHANA_BOUNDS.east) {
+    return res.status(400).json({ error: "Nearby search requires a valid location in Ghana." });
+  }
+  if (!Object.hasOwn(NEARBY_FILTERS, category)) {
+    return res.status(400).json({ error: "Choose a supported nearby category." });
+  }
+  try {
+    const selector = NEARBY_FILTERS[category];
+    const query = `[out:json][timeout:20];(${selector}(around:${radius},${lat},${lon}););out center 40;`;
+    const response = await fetch("https://overpass-api.de/api/interpreter", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "HoodMaps/1.0" },
+      body: new URLSearchParams({ data: query }),
+      signal: AbortSignal.timeout(25000)
+    });
+    if (!response.ok) throw new Error("Nearby places service is temporarily unavailable.");
+    const data = await response.json();
+    const places = (data.elements || []).map(item => {
+      const itemLat = Number(item.lat ?? item.center?.lat);
+      const itemLon = Number(item.lon ?? item.center?.lon);
+      return {
+        id: String(item.id),
+        name: item.tags?.name || item.tags?.brand || item.tags?.operator || "Unnamed place",
+        lat: itemLat, lon: itemLon,
+        type: category,
+        address: [item.tags?.["addr:street"], item.tags?.["addr:city"]].filter(Boolean).join(", ")
+      };
+    }).filter(item => Number.isFinite(item.lat) && Number.isFinite(item.lon));
+    res.json({ places, category, radiusMeters: radius, provider: "OpenStreetMap Overpass" });
+  } catch (error) {
+    console.error("Nearby search error:", error.message);
+    res.status(502).json({ error: "Nearby places could not be loaded. Please try again shortly." });
   }
 });
 
